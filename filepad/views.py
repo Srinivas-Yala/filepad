@@ -1,4 +1,4 @@
-
+from datetime import timedelta
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from django.http import HttpResponseRedirect
 from django.views.decorators.csrf import csrf_protect
 from django.conf import settings
+from django.utils import timezone
 from django.contrib.auth.hashers import make_password, check_password
 from django.utils.http import content_disposition_header
 
@@ -288,6 +289,19 @@ def download_file(request, file_id):
         return Response(
             {'error': 'File not found'},
             status=status.HTTP_404_NOT_FOUND
+        )
+
+    # Support legacy records created by the previous application version.
+    expiration_time = file_obj.expires_at or (
+        file_obj.uploaded_at
+        + timedelta(hours=settings.FILE_RETENTION_HOURS)
+    )
+
+    # Reject expired files before generating a download URL.
+    if expiration_time <= timezone.now():
+        return Response(
+            {'error': 'This file has expired.'},
+            status=status.HTTP_410_GONE
         )
 
     if settings.USE_S3:
