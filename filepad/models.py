@@ -1,4 +1,8 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
 import os
 import uuid
 
@@ -52,6 +56,7 @@ class UploadedFile(models.Model):
     file_size = models.BigIntegerField()
     file_type = models.CharField(max_length=100, blank=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
     class Meta:
         ordering = ['-uploaded_at']
@@ -62,13 +67,20 @@ class UploadedFile(models.Model):
             f"{self.user_space.vault_uuid}"
         )
 
+    def save(self, *args, **kwargs):
+        """Set expiration before inserting a new uploaded file."""
+        if self._state.adding and not self.expires_at:
+            self.expires_at = (
+                timezone.now()
+                + timedelta(hours=settings.FILE_RETENTION_HOURS)
+            )
+
+        super().save(*args, **kwargs)
+
     def delete(self, *args, **kwargs):
-        """Delete the associated stored file when deleting its record."""
+        """Delete the stored file before deleting its database record."""
         if self.file:
-            try:
-                self.file.delete(save=False)
-            except Exception:
-                pass
+            self.file.delete(save=False)
 
         super().delete(*args, **kwargs)
 

@@ -234,6 +234,16 @@ jobs:
             exit 1
           fi
 
+          echo "Running database migrations using the new image..."
+
+          if ! sudo docker compose run --rm web python manage.py migrate --noinput; then
+            echo "Database migration failed."
+            rollback
+            exit 1
+          fi
+
+          echo "Database migrations completed successfully."
+
           if ! sudo docker compose up -d --no-build --pull never web; then
             rollback
             exit 1

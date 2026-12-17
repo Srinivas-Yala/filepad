@@ -150,6 +150,22 @@ REST_FRAMEWORK = {
 FILE_UPLOAD_MAX_MEMORY_SIZE = 104857600  # 100MB
 DATA_UPLOAD_MAX_MEMORY_SIZE = 104857600 # 100mB
 
+# File retention configuration (default: 30 days)
+try:
+    FILE_RETENTION_HOURS = int(
+        os.environ.get('FILE_RETENTION_HOURS', '720')
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        "FILE_RETENTION_HOURS must be an integer"
+    ) from exc
+
+if FILE_RETENTION_HOURS <= 0:
+    raise ImproperlyConfigured(
+        "FILE_RETENTION_HOURS must be greater than zero"
+    )
+
+
 # AWS S3 Storage Configuration
 USE_S3 = os.environ.get('USE_S3', 'False').lower() == 'true'
 
